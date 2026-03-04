@@ -68,11 +68,41 @@ class GantryREPL(cmd.Cmd):
     def do_change(self, args : str): # Need to define what arguments we will be changing
         ## Changeable arguments should be, stepsPerRevolution, Numsteps, delay
 
+        # It would go like 
+
+        # change rev "changes to use revolutions"
+        # change step "changes to use steps"
+
+        #TODO: Proper error detection here
+
         changeWithArgs = {
-            "setting" : "stepsPerRevolution",
-            "value" : 64000
+            "cmd" : "change",
+            "setting" : "",
+            "value" : 0
         }
-        pass
+        parts = args.split()
+        command = parts[0]
+        if command == "steps":
+            value = parts[1]
+            changeWithArgs["setting"] = "stepsPerRevolution";
+            changeWithArgs["value"] = int(value)
+
+        elif command == "rev" or command == "step":
+            changeWithArgs["setting"] = "useRev"
+            changeWithArgs["value"] = 1 if command == "rev" else 0
+
+        elif command == "delay":
+            value = parts[1]
+            changeWithArgs["setting"] = "delay"
+            changeWithArgs["value"] = int(value);
+
+        elif command == "speed":
+            print("Working on this rn")
+            
+
+        self._send(changeWithArgs)
+                       
+
 
     def do_check(self, args : str): # check whole state by default, otherwise can check individual things too
         pass

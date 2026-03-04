@@ -39,9 +39,13 @@ struct ChangeArgs {
 
 struct State {
     int stepsPerRevolution = 64000; //TODO: Make sure this is valid
-    bool useSteps = 1;
+    int useSteps = 1;
     int delay = 12; //TODO: Figure out how to mape this to speed
 };
+
+
+//TODO: Do something with the state in the move function
+
 
 struct State gState;
 
@@ -183,6 +187,11 @@ void dispatchCommand(const struct Command *command)
     case CMD_STATUS:
     {
         handleStatus();
+        break;
+    }
+    case CMD_CHANGE: 
+    {
+        handleChange(&command->args.changeArgs);
         break;
     }
     };
