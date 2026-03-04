@@ -9,7 +9,8 @@ enum CmdType
     CMD_STOP,
     CMD_START,
     CMD_STATUS,
-    CMD_CHANGE
+    CMD_CHANGE,
+    CMD_REMAP
 };
 
 enum Axis
@@ -36,20 +37,27 @@ struct ChangeArgs {
     char value[32];
 };
 
+struct RemapArgs {
+    char axis[10];
+    int a;
+    int b;
+};
 
 struct State {
     int stepsPerRevolution = 1200; //TODO: Make sure this is valid
     int useSteps = 1;
     int delay = 12; //TODO: Figure out how to mape this to speed
+};
 
-    int xpin1 = 1;
-    int xpin2 = 2;
+struct Submapping { //Mapped to a and b
+    int a;
+    int b;
+};
 
-    int ypin1 = 3;
-    int ypin2 = 4;
-
-    int zpin1 = 5;
-    int zpin2 = 6;
+struct Mapping {
+    Submapping x {1,2};
+    Submapping y {3,4};
+    Submapping z {5,6};
 };
 
 
@@ -57,6 +65,7 @@ struct State {
 
 
 struct State gState;
+struct Mapping gMapping;
 
 struct HomeArgs
 { // Type signature for any homing message
@@ -72,6 +81,7 @@ struct Command
         struct HomeArgs homeArg;
         struct MsgArgs msgArgs;
         struct ChangeArgs changeArgs;
+        struct RemapArgs remapArgs;
     } args;
 };
 
@@ -120,6 +130,12 @@ bool parseCommand(const char *json, struct Command *command)
         // Serial.println(doc["value"].as<String>());
 
 
+    }
+    else if (strcmp(cmd, "remap") == 0) {
+        command->tag = CMD_REMAP;
+        strncpy(command->args.remapArgs.axis, doc["axis"], 9);
+        command->args.remapArgs.a = doc["a"];
+        command->args.remapArgs.b = doc["b"];
     }
     else if (strcmp(cmd, "stop") == 0) { command->tag = CMD_STOP; }
     else if (strcmp(cmd, "start") == 0) { command->tag = CMD_START; }
@@ -175,10 +191,32 @@ void handleChange(const struct ChangeArgs *args) {
 
     response["stepsPerRevolution"] = gState.stepsPerRevolution;
     response["useSteps"] = gState.useSteps;
-    response["delay"] = gState.delay;
     serializeJson(response, Serial);
     // When called empty, should send everything back
 }; 
+
+void handleRemap(const struct RemapArgs* args) {
+    StaticJsonDocument<256> response; 
+
+    if (strcmp(args->axis,"x") == 0) {
+        gMapping.x.a = args->a;
+        gMapping.x.b = args->b;
+    } else if (strcmp(args->axis,"y") == 0){
+        gMapping.y.a = args->a;
+        gMapping.y.b = args->b;
+    } else if (strcmp(args->axis, "z") == 0) {
+        gMapping.z.a = args->a;
+        gMapping.z.b = args->b;
+    }
+
+    response["xa"] = gMapping.x.a;
+    response["xb"] = gMapping.x.b;
+    response["ya"] = gMapping.y.a;
+    response["yb"] = gMapping.y.b;
+    response["za"] = gMapping.z.a;
+    response["zb"] = gMapping.z.b;
+    serializeJson(response, Serial);
+};
 
 void dispatchCommand(const struct Command *command)
 {
@@ -212,6 +250,11 @@ void dispatchCommand(const struct Command *command)
     case CMD_CHANGE: 
     {
         handleChange(&command->args.changeArgs);
+        break;
+    }
+    case CMD_REMAP:
+    {
+        handleRemap(&command->args.remapArgs);
         break;
     }
     };

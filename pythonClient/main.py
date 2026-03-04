@@ -129,18 +129,23 @@ class GantryREPL(cmd.Cmd):
 
         elif command == "speed":
             print("Working on this rn")
-
-        elif command == "x" or command == "y" or command == "z": 
-
-            print("Great")
             
-
         self._send(changeWithArgs)
                        
 
+    def do_remap(self, args : str):
+        parts = args.split()
+        axis = parts[0]
+        a = parts[1]
+        b = parts[2]
+        remapWithArgs = {
+            "cmd" : "remap",
+            "axis" : axis,
+            "a" : a,
+            "b" : b
+        }
+        self._send(remapWithArgs)
 
-    def do_check(self, args : str): # check whole state by default, otherwise can check individual things too
-        pass
 
     def do_exit(self, _):
         self.ser.close()
