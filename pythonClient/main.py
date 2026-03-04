@@ -11,15 +11,15 @@ def main():
 
     try:
         ser = serial.Serial(comPort, 115200, timeout=1)
-        time.sleep(1)
-        print(f"Connected to comport {comPort}")
+
     except:
         print("Failed in connecting")
 
+    time.sleep(1)
 
+    print(f"Connected to comport {comPort}")
 
-
-    print("Hello from pythonclient!")
+    time.sleep(1)
 
 
 if __name__ == "__main__":
