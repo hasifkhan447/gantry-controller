@@ -6,11 +6,12 @@ import time
 import cmd
 import threading
 import sys
-
+from colorama import init, Fore, Style
+init(autoreset=True)  # Colorama autoreset
 
 class GantryREPL(cmd.Cmd):
-    prompt = "gantry> "
-    intro = "Gantry controller :) - Made by HAK"
+    prompt = f"{Fore.LIGHTYELLOW_EX}gantry> {Style.RESET_ALL}"
+    intro = f"{Fore.LIGHTCYAN_EX}Gantry controller :) - Made by HAK{Style.RESET_ALL}"
 
     def __init__(self, port):
         super().__init__()
@@ -25,13 +26,13 @@ class GantryREPL(cmd.Cmd):
             try: 
                 line = self.ser.readline().decode().strip()
                 if line:
-                    print(f"\n<< {line}\n{self.prompt}", end="",flush=True)
+                    print(f"\n{Fore.GREEN}<< {line} {Style.RESET_ALL}\n{self.prompt}", end="",flush=True)
             except Exception as e:
-                print(e)
+                print(f"{Fore.RED}Reader error {e}{Style.RESET_ALL}")
 
     def _send(self, payload : dict):
         msg = (json.dumps(payload) + '\n').encode()
-        print(f">> {msg}")
+        print(f">> {Fore.LIGHTCYAN_EX}{msg}{Style.RESET_ALL}")
         self.ser.write(msg)
 
     # --- These are the commands we need for the layer --- 
