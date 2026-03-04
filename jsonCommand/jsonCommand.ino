@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <ArduinoJson.h>
 
 enum CmdType {
     CMD_MOVE,
@@ -36,6 +37,16 @@ struct Command {
         struct MsgArgs;
     } args;
 };
+
+bool parseCommand(const char* json, struct Command* command) {
+    StaticJsonDocument<256> doc;
+    if (deserializeJson(doc,json) != DeserializationError::Ok) return false;
+
+    const char* cmd = doc["cmd"];
+
+};
+
+
 
 
 
