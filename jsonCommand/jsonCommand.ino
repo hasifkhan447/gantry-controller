@@ -38,9 +38,18 @@ struct ChangeArgs {
 
 
 struct State {
-    int stepsPerRevolution = 64000; //TODO: Make sure this is valid
+    int stepsPerRevolution = 1200; //TODO: Make sure this is valid
     int useSteps = 1;
     int delay = 12; //TODO: Figure out how to mape this to speed
+
+    int xpin1 = 1;
+    int xpin2 = 2;
+
+    int ypin1 = 3;
+    int ypin2 = 4;
+
+    int zpin1 = 5;
+    int zpin2 = 6;
 };
 
 
@@ -104,6 +113,13 @@ bool parseCommand(const char *json, struct Command *command)
         const char* value = doc["value"] | "";
         strncpy(command->args.changeArgs.setting, setting, 31);
         strncpy(command->args.changeArgs.value, value, 31);
+
+        // Serial.print("DEBUG setting: ");
+        // Serial.println(setting);
+        // Serial.print("DEBUG value raw type: ");
+        // Serial.println(doc["value"].as<String>());
+
+
     }
     else if (strcmp(cmd, "stop") == 0) { command->tag = CMD_STOP; }
     else if (strcmp(cmd, "start") == 0) { command->tag = CMD_START; }
@@ -142,6 +158,11 @@ void handleStatus() {Serial.print("\{ok?\}");}; // TODO Implement the status
 void handleChange(const struct ChangeArgs *args) {
     // Should change and send back the value 
     StaticJsonDocument<256> response;
+    // Serial.print("DEBUG handleChange setting: ");
+    // Serial.println(args->setting);
+    // Serial.print("DEBUG handleChange value: ");
+    // Serial.println(args->value);
+
 
     if (strcmp(args->setting, "stepsPerRevolution") == 0) {
         gState.stepsPerRevolution = atoi(args->value);
@@ -156,7 +177,6 @@ void handleChange(const struct ChangeArgs *args) {
     response["useSteps"] = gState.useSteps;
     response["delay"] = gState.delay;
     serializeJson(response, Serial);
-    Serial.println();
     // When called empty, should send everything back
 }; 
 

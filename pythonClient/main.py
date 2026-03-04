@@ -11,7 +11,23 @@ init(autoreset=True)  # Colorama autoreset
 
 class GantryREPL(cmd.Cmd):
     prompt = f"{Fore.LIGHTYELLOW_EX}gantry> {Style.RESET_ALL}"
-    intro = f"{Fore.LIGHTCYAN_EX}Gantry controller :) - Made by HAK{Style.RESET_ALL}"
+    intro = f"""{Fore.LIGHTCYAN_EX}
+    
+    ██████╗  █████╗ ███╗   ██╗████████╗██████╗ ██╗   ██╗
+   ██╔════╝ ██╔══██╗████╗  ██║╚══██╔══╝██╔══██╗╚██╗ ██╔╝
+   ██║  ███╗███████║██╔██╗ ██║   ██║   ██████╔╝ ╚████╔╝ 
+   ██║   ██║██╔══██║██║╚██╗██║   ██║   ██╔══██╗  ╚██╔╝  
+   ╚██████╔╝██║  ██║██║ ╚████║   ██║   ██║  ██║   ██║   
+    ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝   ╚═╝   ╚═╝  ╚═╝   ╚═╝  
+
+        ██████╗ ██████╗  ██████╗      ██╗███████╗ ██████╗████████╗
+        ██╔══██╗██╔══██╗██╔═══██╗     ██║██╔════╝██╔════╝╚══██╔══╝
+        ██████╔╝██████╔╝██║   ██║     ██║█████╗  ██║        ██║   
+        ██╔═══╝ ██╔══██╗██║   ██║██   ██║██╔══╝  ██║        ██║   
+        ██║     ██║  ██║╚██████╔╝╚█████╔╝███████╗╚██████╗   ██║   
+        ╚═╝     ╚═╝  ╚═╝ ╚═════╝  ╚════╝ ╚══════╝ ╚═════╝   ╚═╝
+    
+    Gantry controller :) - Made by HAK{Style.RESET_ALL}"""
 
     def __init__(self, port):
         super().__init__()
@@ -24,15 +40,22 @@ class GantryREPL(cmd.Cmd):
     def _read_loop(self):
         while True:
             try: 
-                line = self.ser.readline().decode().strip()
-                if line:
-                    print(f"\n{Fore.GREEN}<< {line} {Style.RESET_ALL}\n{self.prompt}", end="",flush=True)
+                line = self.ser.readline().decode('utf-8', errors='replace').strip()
+                if not line:
+                    continue
+                try:
+                    parsed = json.loads(line)
+                    pretty = json.dumps(parsed, indent=2)
+                    print(f"\n{Fore.GREEN}<< {pretty} {Style.RESET_ALL}\n{self.prompt}", end="",flush=True)
+                except json.JSONDecodeError:
+                    # Not JSON, just print it raw
+                    print(f"\n{Fore.GREEN}<< {line}{Style.RESET_ALL}\n{self.prompt}", end="", flush=True)
             except Exception as e:
                 print(f"{Fore.RED}Reader error {e}{Style.RESET_ALL}")
 
     def _send(self, payload : dict):
         msg = (json.dumps(payload) + '\n').encode()
-        print(f">> {Fore.LIGHTCYAN_EX}{msg}{Style.RESET_ALL}")
+        print(f">> \n{Fore.LIGHTCYAN_EX}{json.dumps(payload, indent=2)}{Style.RESET_ALL}")
         self.ser.write(msg)
 
     # --- These are the commands we need for the layer --- 
@@ -102,10 +125,14 @@ class GantryREPL(cmd.Cmd):
         elif command == "delay":
             value = parts[1]
             changeWithArgs["setting"] = "delay"
-            changeWithArgs["value"] = int(value);
+            changeWithArgs["value"] = str(value); # If I use int I get weird errors, ideally I should use int
 
         elif command == "speed":
             print("Working on this rn")
+
+        elif command == "x" or command == "y" or command == "z": 
+
+            print("Great")
             
 
         self._send(changeWithArgs)
