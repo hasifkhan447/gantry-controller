@@ -1,21 +1,40 @@
-enum cmdType {
-    move,
-    home,
-    stop,
-    start,
-    status
+enum CmdType {
+    CMD_MOVE,
+    CMD_HOME,
+    CMD_STOP,
+    CMD_START,
+    CMD_STATUS
+};
+
+enum Axis {
+    X,
+    Y,
+    Z,
 };
 
 
-union moveCmd {
-    int Name;
-    enum cmdType Name;
+struct posCmdArgs { // Type signature for any cmd that takes positions
     int x; 
-    int y; 
+    int y;
     int z;
     int step;
 };
 
+struct msgArgs { // Type signature for any cmd that acts as a message
+};
+
+struct homeArgs { //Type signature for any homing message
+    enum Axis axis;
+};
+
+struct Command {
+    enum CmdType tag; 
+    union {
+        struct PosCmdArgs;
+        struct HomeArgs;
+        struct MsgArgs;
+    } args;
+};
 
 
 void setup() {
