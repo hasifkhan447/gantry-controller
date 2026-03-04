@@ -64,6 +64,18 @@ class GantryREPL(cmd.Cmd):
 
         except Exception as e:
             print(e)
+    
+    def do_change(self, args : str): # Need to define what arguments we will be changing
+        ## Changeable arguments should be, stepsPerRevolution, Numsteps, delay
+
+        changeWithArgs = {
+            "setting" : "stepsPerRevolution",
+            "value" : 64000
+        }
+        pass
+
+    def do_check(self, args : str): # check whole state by default, otherwise can check individual things too
+        pass
 
     def do_exit(self, _):
         self.ser.close()

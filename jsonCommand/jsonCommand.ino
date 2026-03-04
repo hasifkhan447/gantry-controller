@@ -31,11 +31,19 @@ struct MsgArgs
 { // Type signature for any cmd that acts as a message
 };
 
+struct ChangeArgs {
+    char setting[32];
+    char value[32];
+};
+
 
 struct State {
-    int stepsPerRevolution;
-    int active;
+    int stepsPerRevolution = 64000; //TODO: Make sure this is valid
+    bool useSteps = 1;
+    int delay = 12; //TODO: Figure out how to mape this to speed
 };
+
+struct State gState;
 
 struct HomeArgs
 { // Type signature for any homing message
@@ -50,6 +58,7 @@ struct Command
         struct PosCmdArgs posCmd;
         struct HomeArgs homeArg;
         struct MsgArgs msgArgs;
+        struct ChangeArgs changeArgs;
     } args;
 };
 
@@ -85,7 +94,13 @@ bool parseCommand(const char *json, struct Command *command)
         else if (strcmp(axis, "all") == 0)
             command->args.homeArg.axis = AXIS_ALL;
     }
-    else if (strcmp(cmd, "change") == 0) {command->tag = CMD_CHANGE; }
+    else if (strcmp(cmd, "change") == 0) {
+        command->tag = CMD_CHANGE; 
+        const char* setting = doc["setting"] | "";
+        const char* value = doc["value"] | "";
+        strncpy(command->args.changeArgs.setting, setting, 31);
+        strncpy(command->args.changeArgs.value, value, 31);
+    }
     else if (strcmp(cmd, "stop") == 0) { command->tag = CMD_STOP; }
     else if (strcmp(cmd, "start") == 0) { command->tag = CMD_START; }
     else if (strcmp(cmd, "status") == 0) { command->tag = CMD_STATUS; }
@@ -120,6 +135,26 @@ void handleHome(const struct HomeArgs *args) {};
 void handleStart() {};
 void handleStop() {};
 void handleStatus() {Serial.print("\{ok?\}");}; // TODO Implement the status
+void handleChange(const struct ChangeArgs *args) {
+    // Should change and send back the value 
+    StaticJsonDocument<256> response;
+
+    if (strcmp(args->setting, "stepsPerRevolution") == 0) {
+        gState.stepsPerRevolution = atoi(args->value);
+    } else if (strcmp(args->setting, "useSteps") == 0) {
+        gState.useSteps = atoi(args->value);
+    } else if (strcmp(args->setting, "delay") == 0) {
+        gState.delay = atoi(args->value);
+    }
+
+
+    response["stepsPerRevolution"] = gState.stepsPerRevolution;
+    response["useSteps"] = gState.useSteps;
+    response["delay"] = gState.delay;
+    serializeJson(response, Serial);
+    Serial.println();
+    // When called empty, should send everything back
+}; 
 
 void dispatchCommand(const struct Command *command)
 {
