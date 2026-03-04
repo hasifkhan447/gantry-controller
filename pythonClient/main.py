@@ -1,36 +1,83 @@
 import serial 
 import json
 import sys
+import re
 import time
+import cmd
+import threading
+import sys
 
 
-data = {
-    "cmd" : "move",
-    "x" : 1,
-    "y" : 1,
-    "z" : 1,
-    "step" : 10
-}
+class GantryREPL(cmd.Cmd):
+    prompt = "gantry> "
+    intro = "Gantry controller :) - Made by HAK"
 
-def main():
-
-    comPort = sys.argv[1]
-    try:
-        ser = serial.Serial(comPort, 115200, timeout=1)
+    def __init__(self, port):
+        super().__init__()
+        self.ser = serial.Serial(port, 115200, timeout=1)
         time.sleep(1)
-        print(f"Connected to comport {comPort}")
+
+        self._reader = threading.Thread(target=self._read_loop, daemon=True)
+        self._reader.start()
+
+    def _read_loop(self):
         while True:
-                json_str = (json.dumps(data) + '\n').encode()
-                print("Computer sending:",json_str)
-                ser.write(json_str)
-                time.sleep(1)
-                print("Computer Recieving:", ser.readline().decode().strip())
+            try: 
+                line = self.ser.readline().decode().strip()
+                if line:
+                    print(f"\n<< {line}\n{self.prompt}", end="",flush=True)
+            except Exception as e:
+                print(e)
 
-    except Exception as e:
-        print(f"Failed in connecting {e}")
+    def _send(self, payload : dict):
+        msg = (json.dumps(payload) + '\n').encode()
+        print(f">> {msg}")
+        self.ser.write(msg)
+
+    # --- These are the commands we need for the layer --- 
+
+    def do_move(self, args : str):
+        """move x <d> | move y <d> | move z <d> | move xy <d1> <d2> | move xyz <d1> <d2> <d3>"""
+        parts = args.split()
+
+        movCmdWithArgs = {
+            "cmd" : "move",
+            "x" : 0,
+            "y" : 0,
+            "z" : 0,
+        }
+
+        try:
+            axes = parts[0] 
+            values = parts[1:]
+            if not re.match(r"^[xyz]+$",axes): 
+                raise ValueError(f"Unknown axis {axes}, use x y z or a combination please")
+            for (axis, val) in zip(axes, values):
+                try:
+                    movCmdWithArgs[axis] = int(val)
+                except ValueError:
+                    raise ValueError(f"Expected an integer step for axis {axis}, got {val}")
 
 
+            self._send(movCmdWithArgs)
 
+        except Exception as e:
+            print(e)
+
+    def do_exit(self, _):
+        self.ser.close()
+        return True
+
+
+    do_EOF = do_exit
+
+
+def main(): 
+    port = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyACM0"
+    try:
+        GantryREPL(port).cmdloop()
+    except Exception as e: 
+        print(f"Failed to connect : {e}")
 
 
 if __name__ == "__main__":

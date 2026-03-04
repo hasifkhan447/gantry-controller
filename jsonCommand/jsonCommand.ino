@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 
+
 enum CmdType
 {
     CMD_MOVE,
@@ -24,7 +25,6 @@ struct PosCmdArgs
     int x;
     int y;
     int z;
-    int step;
 };
 
 struct MsgArgs
@@ -71,7 +71,6 @@ bool parseCommand(const char *json, struct Command *command)
         command->args.posCmd.x = doc["x"] | 0; // Default args
         command->args.posCmd.y = doc["y"] | 0;
         command->args.posCmd.z = doc["z"] | 0;
-        command->args.posCmd.step = doc["step"] | 0;
     }
     else if (strcmp(cmd, "home") == 0)
     {
@@ -107,16 +106,14 @@ void handleMove(const struct PosCmdArgs *args) {
     
 //     digitalWrite(stepPin, LOW);
 //     delayMicroseconds(200); 
-    Serial.print("Moving");
-    Serial.print(" ");
-    Serial.print(String(args->x));
-    Serial.print(" ");
-    Serial.print(String(args->y));
-    Serial.print(" ");
-    Serial.print(String(args->z));
-    Serial.print(" ");
-    Serial.print(String(args->step));
-    Serial.print("\n");
+    
+    StaticJsonDocument<256> json;
+    json["name"] = "Moving";
+    json["x"] = args->x;
+    json["y"] = args->y;
+    json["z"] = args->z;
+
+    serializeJson(json, Serial);
 };
 
 void handleHome(const struct HomeArgs *args) {};
@@ -171,7 +168,7 @@ void loop()
         if (parseCommand(line.c_str(), &command))
         {
             dispatchCommand(&command);
-            Serial.println("{\"ok\" : \"true\"}");
+            // Serial.println("{\"ok\" : \"true\"}");
         }
         else
         {
