@@ -136,13 +136,13 @@ class GantryREPL(cmd.Cmd):
     def do_remap(self, args : str):
         parts = args.split()
         axis = parts[0]
-        a = parts[1]
-        b = parts[2]
+        step = parts[1]
+        dir = parts[2]
         remapWithArgs = {
             "cmd" : "remap",
             "axis" : axis,
-            "a" : a,
-            "b" : b
+            "step" : step,
+            "dir" : dir
         }
         self._send(remapWithArgs)
 

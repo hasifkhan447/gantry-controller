@@ -39,8 +39,8 @@ struct ChangeArgs {
 
 struct RemapArgs {
     char axis[10];
-    int a;
-    int b;
+    int step;
+    int dir;
 };
 
 struct State {
@@ -50,8 +50,8 @@ struct State {
 };
 
 struct Submapping { //Mapped to a and b
-    int a;
-    int b;
+    int step;
+    int dir;
 };
 
 struct Mapping {
@@ -134,8 +134,8 @@ bool parseCommand(const char *json, struct Command *command)
     else if (strcmp(cmd, "remap") == 0) {
         command->tag = CMD_REMAP;
         strncpy(command->args.remapArgs.axis, doc["axis"], 9);
-        command->args.remapArgs.a = doc["a"];
-        command->args.remapArgs.b = doc["b"];
+        command->args.remapArgs.step = doc["step"];
+        command->args.remapArgs.dir = doc["dir"];
     }
     else if (strcmp(cmd, "stop") == 0) { command->tag = CMD_STOP; }
     else if (strcmp(cmd, "start") == 0) { command->tag = CMD_START; }
@@ -147,16 +147,28 @@ bool parseCommand(const char *json, struct Command *command)
 
 // TODO Implement basic functions to "perform" actions, i.e. stepping forward
 
+
+void stepAxis(int stepPin, int dirPin, int steps) {
+    digitalWrite(dirPin, steps > 0 ? HIGH : LOW);
+    delayMicroseconds(50);
+
+    int absSteps = abs(steps);
+    for (int i = 0; i < absSteps; ++i) {
+        digitalWrite(stepPin, HIGH);
+        delayMicroseconds(gState.delay);
+        digitalWrite(stepPin, LOW);
+        delayMicroseconds(gState.delay);
+    }
+}
+
 void handleMove(const struct PosCmdArgs *args) {
-//   for (int i = 0; i < N * stepsPerRevolution; i++) {
-//     digitalWrite(stepPin, HIGH);
-    
-//     // Increased slightly to prevent stalling from a dead stop.
-//     // Tune this number down gradually to find the maximum top speed.
-//     delayMicroseconds(200); 
-    
-//     digitalWrite(stepPin, LOW);
-//     delayMicroseconds(200); 
+    int revolutionFactor = (gState.useSteps ? 1 : gState.stepsPerRevolution);
+    int xSteps = args->x * revolutionFactor;
+    int ySteps = args->y * revolutionFactor;
+    int zSteps = args->z * revolutionFactor;
+
+
+
     
     StaticJsonDocument<256> json;
     json["name"] = "Moving";
@@ -191,6 +203,7 @@ void handleChange(const struct ChangeArgs *args) {
 
     response["stepsPerRevolution"] = gState.stepsPerRevolution;
     response["useSteps"] = gState.useSteps;
+    response["delay"] = gState.delay;
     serializeJson(response, Serial);
     // When called empty, should send everything back
 }; 
@@ -199,22 +212,22 @@ void handleRemap(const struct RemapArgs* args) {
     StaticJsonDocument<256> response; 
 
     if (strcmp(args->axis,"x") == 0) {
-        gMapping.x.a = args->a;
-        gMapping.x.b = args->b;
+        gMapping.x.step = args->step;
+        gMapping.x.dir = args->dir;
     } else if (strcmp(args->axis,"y") == 0){
-        gMapping.y.a = args->a;
-        gMapping.y.b = args->b;
+        gMapping.y.step = args->step;
+        gMapping.y.dir = args->dir;
     } else if (strcmp(args->axis, "z") == 0) {
-        gMapping.z.a = args->a;
-        gMapping.z.b = args->b;
+        gMapping.z.step = args->step;
+        gMapping.z.dir = args->dir;
     }
 
-    response["xa"] = gMapping.x.a;
-    response["xb"] = gMapping.x.b;
-    response["ya"] = gMapping.y.a;
-    response["yb"] = gMapping.y.b;
-    response["za"] = gMapping.z.a;
-    response["zb"] = gMapping.z.b;
+    response["xStep"] = gMapping.x.step;
+    response["xDir"] = gMapping.x.dir;
+    response["yStep"] = gMapping.y.step;
+    response["yDir"] = gMapping.y.dir;
+    response["zStep"] = gMapping.z.step;
+    response["zDir"] = gMapping.z.dir;
     serializeJson(response, Serial);
 };
 
