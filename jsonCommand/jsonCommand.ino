@@ -75,6 +75,29 @@ bool parseCommand(const char* json, struct Command* command) {
 };
 
 
+//TODO Implement basic functions to "perform" actions, i.e. stepping forward 
+
+void handleMove(const struct PosCmdArgs* args);
+void handleHome(const struct HomeArgs* args);
+void handleStart();
+void handleStop();
+void handleStatus(); //TODO Implement the status
+
+
+
+void dispatchCommand(const struct Command* command) {
+    switch (command->tag) {
+        case CMD_MOVE : handleMove(&command->args.posCmd); break;
+        case CMD_HOME : handleHome(&command->args.homeArg); break;
+        case CMD_START : handleStart(); break;
+        case CMD_STOP : handleStop(); break;
+        case CMD_STATUS : handleStatus(); break;
+    };
+};
+
+
+
+
 void setup() {
     Serial.begin(115200);
 }
