@@ -43,7 +43,6 @@ bool parseCommand(const char* json, struct Command* command) {
     if (deserializeJson(doc,json) != DeserializationError::Ok) return false;
 
     const char* cmd = doc["cmd"];
-
 };
 
 
