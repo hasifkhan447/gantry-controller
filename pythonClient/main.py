@@ -66,12 +66,19 @@ class GantryREPL(cmd.Cmd):
             print(e)
     
     def do_change(self, args : str): # Need to define what arguments we will be changing
-        ## Changeable arguments should be, stepsPerRevolution, Numsteps, delay
 
-        # It would go like 
+        """
+        This can be used to change three base variables:
+        stepsPerRevolution
+        Delay/Speed
+        useRev (whether to interpret everything as revolutions or steps)
 
-        # change rev "changes to use revolutions"
-        # change step "changes to use steps"
+        change steps 12
+        change rev (changes to revolutions)
+        change steps (changes to steps)
+        change (simply prints out the state)
+        """
+
 
         #TODO: Proper error detection here
 
@@ -80,8 +87,9 @@ class GantryREPL(cmd.Cmd):
             "setting" : "",
             "value" : 0
         }
-        parts = args.split()
-        command = parts[0]
+        parts = args.split(maxsplit=1)
+        command = parts[0] if parts else None
+        value = parts[1] if len(parts) > 1 else None
         if command == "steps":
             value = parts[1]
             changeWithArgs["setting"] = "stepsPerRevolution";
