@@ -7,7 +7,8 @@ enum CmdType
     CMD_HOME,
     CMD_STOP,
     CMD_START,
-    CMD_STATUS
+    CMD_STATUS,
+    CMD_CHANGE
 };
 
 enum Axis
@@ -28,6 +29,12 @@ struct PosCmdArgs
 
 struct MsgArgs
 { // Type signature for any cmd that acts as a message
+};
+
+
+struct State {
+    int stepsPerRevolution;
+    int active;
 };
 
 struct HomeArgs
@@ -70,15 +77,16 @@ bool parseCommand(const char *json, struct Command *command)
     {
         command->tag = CMD_HOME;
         const char *axis = doc["axis"] | "all";
-        if (strcmp(axis, "x"))
+        if (strcmp(axis, "x") == 0)
             command->args.homeArg.axis = AXIS_X;
-        else if (strcmp(axis, "y"))
+        else if (strcmp(axis, "y") == 0)
             command->args.homeArg.axis = AXIS_Y;
-        else if (strcmp(axis, "z"))
+        else if (strcmp(axis, "z") == 0)
             command->args.homeArg.axis = AXIS_Z;
-        else if (strcmp(axis, "all"))
+        else if (strcmp(axis, "all") == 0)
             command->args.homeArg.axis = AXIS_ALL;
     }
+    else if (strcmp(cmd, "change") == 0) {command->tag = CMD_CHANGE; }
     else if (strcmp(cmd, "stop") == 0) { command->tag = CMD_STOP; }
     else if (strcmp(cmd, "start") == 0) { command->tag = CMD_START; }
     else if (strcmp(cmd, "status") == 0) { command->tag = CMD_STATUS; }
@@ -89,7 +97,28 @@ bool parseCommand(const char *json, struct Command *command)
 
 // TODO Implement basic functions to "perform" actions, i.e. stepping forward
 
-void handleMove(const struct PosCmdArgs *args) {};
+void handleMove(const struct PosCmdArgs *args) {
+//   for (int i = 0; i < N * stepsPerRevolution; i++) {
+//     digitalWrite(stepPin, HIGH);
+    
+//     // Increased slightly to prevent stalling from a dead stop.
+//     // Tune this number down gradually to find the maximum top speed.
+//     delayMicroseconds(200); 
+    
+//     digitalWrite(stepPin, LOW);
+//     delayMicroseconds(200); 
+    Serial.print("Moving");
+    Serial.print(" ");
+    Serial.print(String(args->x));
+    Serial.print(" ");
+    Serial.print(String(args->y));
+    Serial.print(" ");
+    Serial.print(String(args->z));
+    Serial.print(" ");
+    Serial.print(String(args->step));
+    Serial.print("\n");
+};
+
 void handleHome(const struct HomeArgs *args) {};
 void handleStart() {};
 void handleStop() {};
@@ -139,8 +168,6 @@ void loop()
         String line = Serial.readStringUntil('\n');
         struct Command command;
 
-        Serial.println(line.c_str());
-
         if (parseCommand(line.c_str(), &command))
         {
             dispatchCommand(&command);
@@ -148,6 +175,7 @@ void loop()
         }
         else
         {
+            Serial.println(String(command.tag));
             Serial.println("{\"ok\" : \"false\", \"err\" : \"parse_error\"}");
         };
     };

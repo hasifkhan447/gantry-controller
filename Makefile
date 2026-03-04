@@ -1,8 +1,8 @@
-DRIVE=/dev/ttyACM0
+DRIVE=/dev/ttyACM1
 BAUD=115200
 FQBN=arduino:avr:uno
 
-all: upload serial
+all: upload serial monitor
 
 upload: 
 	arduino-cli compile jsonCommand/jsonCommand.ino -b $(FQBN)
