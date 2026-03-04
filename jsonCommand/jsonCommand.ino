@@ -1,3 +1,5 @@
+#include <Arduino.h>
+
 enum CmdType {
     CMD_MOVE,
     CMD_HOME,
@@ -11,7 +13,6 @@ enum Axis {
     Y,
     Z,
 };
-
 
 struct posCmdArgs { // Type signature for any cmd that takes positions
     int x; 
@@ -37,8 +38,12 @@ struct Command {
 };
 
 
+
 void setup() {
+    Serial.begin(115200);
 }
 
 void loop() {
+    Serial.print("Hey\n");
+    delay(1000);
 }
