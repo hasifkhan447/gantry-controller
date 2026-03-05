@@ -97,8 +97,8 @@ class GantryREPL(cmd.Cmd):
         useRev (whether to interpret everything as revolutions or steps)
 
         change steps 12
-        change rev (changes to revolutions)
-        change steps (changes to steps)
+        change rev 1 (changes to revolutions)
+        change rev 0 (changes to steps)
         change (simply prints out the state)
         """
 
@@ -118,10 +118,10 @@ class GantryREPL(cmd.Cmd):
             changeWithArgs["setting"] = "stepsPerRevolution";
             changeWithArgs["value"] = int(value)
 
-        elif command == "rev" or command == "step":
-            changeWithArgs["setting"] = "useRev"
-            changeWithArgs["value"] = 1 if command == "rev" else 0
-
+        elif command == "rev":
+            changeWithArgs["setting"] = "useSteps"
+            changeWithArgs["value"] = value
+            
         elif command == "delay":
             value = parts[1]
             changeWithArgs["setting"] = "delay"

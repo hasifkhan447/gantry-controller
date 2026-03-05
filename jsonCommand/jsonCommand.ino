@@ -44,9 +44,9 @@ struct RemapArgs {
 };
 
 struct State {
-    int stepsPerRevolution = 1200; //TODO: Make sure this is valid
+    int stepsPerRevolution = 3200; //TODO: Make sure this is valid
     int useSteps = 1;
-    int delay = 12; //TODO: Figure out how to mape this to speed
+    int delay = 200; //TODO: Figure out how to mape this to speed
 };
 
 struct Submapping { //Mapped to a and b
@@ -55,9 +55,9 @@ struct Submapping { //Mapped to a and b
 };
 
 struct Mapping {
-    Submapping x {1,2};
-    Submapping y {3,4};
-    Submapping z {5,6};
+    Submapping x {3,2};
+    Submapping y {4,5};
+    Submapping z {6,7};
 };
 
 
@@ -90,7 +90,7 @@ char buffer[256];
 
 bool parseCommand(const char *json, struct Command *command)
 {
-    StaticJsonDocument<256> doc;
+    StaticJsonDocument<512> doc;
     if (deserializeJson(doc, json) != DeserializationError::Ok)
         return false;
     const char *cmd = doc["cmd"];
@@ -167,6 +167,10 @@ void handleMove(const struct PosCmdArgs *args) {
     int ySteps = args->y * revolutionFactor;
     int zSteps = args->z * revolutionFactor;
 
+    stepAxis(gMapping.x.step, gMapping.x.dir, xSteps);
+    stepAxis(gMapping.y.step, gMapping.y.dir, ySteps);
+    stepAxis(gMapping.z.step, gMapping.z.dir, zSteps);
+
 
 
     
@@ -185,12 +189,13 @@ void handleStop() {};
 void handleStatus() {Serial.print("\{ok?\}");}; // TODO Implement the status
 void handleChange(const struct ChangeArgs *args) {
     // Should change and send back the value 
-    StaticJsonDocument<256> response;
+    StaticJsonDocument<512> response;
     // Serial.print("DEBUG handleChange setting: ");
     // Serial.println(args->setting);
     // Serial.print("DEBUG handleChange value: ");
     // Serial.println(args->value);
 
+    //TODO: LMAO change is not working right now
 
     if (strcmp(args->setting, "stepsPerRevolution") == 0) {
         gState.stepsPerRevolution = atoi(args->value);
@@ -276,6 +281,12 @@ void dispatchCommand(const struct Command *command)
 void setup()
 {
     Serial.begin(115200);
+    pinMode(gMapping.x.dir, OUTPUT);
+    pinMode(gMapping.x.step, OUTPUT);
+    pinMode(gMapping.y.dir, OUTPUT);
+    pinMode(gMapping.x.step, OUTPUT);
+    pinMode(gMapping.z.dir, OUTPUT);
+    pinMode(gMapping.z.step, OUTPUT);
 }
 
 void loop()
