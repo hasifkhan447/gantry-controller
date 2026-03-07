@@ -44,20 +44,20 @@ struct RemapArgs {
 };
 
 struct State {
-    int stepsPerRevolution = 3200; //TODO: Make sure this is valid
+    int stepsPerRevolution = 6400; //TODO: Make sure this is valid
     int useSteps = 1;
-    int delay = 200; //TODO: Figure out how to mape this to speed
+    int delay = 1000; //TODO: Figure out how to mape this to speed
 };
 
-struct Submapping { //Mapped to a and b
+struct Submapping { //Mapped to step and dir
     int step;
     int dir;
 };
 
 struct Mapping {
-    Submapping x {3,2};
-    Submapping y {4,5};
-    Submapping z {6,7};
+    Submapping x {1,2}; //First is step second is dir
+    Submapping y {10,7};
+    Submapping z {3,4};
 };
 
 
@@ -284,7 +284,7 @@ void setup()
     pinMode(gMapping.x.dir, OUTPUT);
     pinMode(gMapping.x.step, OUTPUT);
     pinMode(gMapping.y.dir, OUTPUT);
-    pinMode(gMapping.x.step, OUTPUT);
+    pinMode(gMapping.y.step, OUTPUT);
     pinMode(gMapping.z.dir, OUTPUT);
     pinMode(gMapping.z.step, OUTPUT);
 }
