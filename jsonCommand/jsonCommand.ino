@@ -45,8 +45,8 @@ struct RemapArgs {
 
 struct State {
     int stepsPerRevolution = 6400; //TODO: Make sure this is valid
-    int useSteps = 1;
-    int delay = 1000; //TODO: Figure out how to mape this to speed
+    int useSteps = 0;
+    int delay = 200; //TODO: Figure out how to mape this to speed
 };
 
 struct Submapping { //Mapped to step and dir
@@ -55,9 +55,9 @@ struct Submapping { //Mapped to step and dir
 };
 
 struct Mapping {
-    Submapping x {1,2}; //First is step second is dir
+    Submapping x {9,6}; //First is step second is dir
     Submapping y {10,7};
-    Submapping z {3,4};
+    Submapping z {11,8};
 };
 
 
@@ -167,10 +167,32 @@ void handleMove(const struct PosCmdArgs *args) {
     int ySteps = args->y * revolutionFactor;
     int zSteps = args->z * revolutionFactor;
 
-    stepAxis(gMapping.x.step, gMapping.x.dir, xSteps);
-    stepAxis(gMapping.y.step, gMapping.y.dir, ySteps);
-    stepAxis(gMapping.z.step, gMapping.z.dir, zSteps);
+    digitalWrite(gMapping.x.dir, xSteps > 0 ? HIGH : LOW);
+    digitalWrite(gMapping.y.dir, ySteps > 0 ? HIGH : LOW);
+    digitalWrite(gMapping.z.dir, zSteps > 0 ? HIGH : LOW);
+    delayMicroseconds(50);
 
+
+    // Take the maximum of the steps, and then check whether steps are left, decrement the steps 
+    int xAbsSteps = abs(xSteps);
+    int yAbsSteps = abs(ySteps);
+    int zAbsSteps = abs(zSteps);
+
+    int maxSteps = max(xAbsSteps, yAbsSteps);
+    maxSteps = max(maxSteps, zAbsSteps);
+
+    for (int i = 0; i < maxSteps; ++i) {
+        if (xAbsSteps > 0) digitalWrite(gMapping.x.step, HIGH);
+        if (yAbsSteps > 0) digitalWrite(gMapping.y.step, HIGH);
+        if (zAbsSteps > 0) digitalWrite(gMapping.z.step, HIGH);
+
+        delayMicroseconds(gState.delay);
+
+        if (xAbsSteps > 0) { digitalWrite(gMapping.x.step, LOW); xAbsSteps--; }
+        if (yAbsSteps > 0) { digitalWrite(gMapping.y.step, LOW); yAbsSteps--; }
+        if (zAbsSteps > 0) { digitalWrite(gMapping.z.step, LOW); zAbsSteps--; }
+
+        delayMicroseconds(gState.delay); }
 
 
     

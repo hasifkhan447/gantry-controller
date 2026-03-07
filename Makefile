@@ -1,4 +1,4 @@
-DRIVE=/dev/ttyACM1
+DRIVE=/dev/ttyACM2
 BAUD=115200
 FQBN=arduino:avr:uno
 
