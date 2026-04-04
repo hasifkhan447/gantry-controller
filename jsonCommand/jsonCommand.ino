@@ -1,5 +1,11 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <math.h>
+
+#define X_LIMIT_POS 2
+#define X_LIMIT_NEG 13
+#define Y_LIMIT_NEG 12
+#define Y_LIMIT_POS 5
 
 
 enum CmdType
@@ -21,11 +27,10 @@ enum Axis
     AXIS_ALL
 };
 
-struct PosCmdArgs
-{ // Type signature for any cmd that takes positions
-    int x;
-    int y;
-    int z;
+struct PosCmdArgs {
+    float x;
+    float y;
+    float z;
 };
 
 struct MsgArgs
@@ -44,9 +49,12 @@ struct RemapArgs {
 };
 
 struct State {
-    int stepsPerRevolution = 6400; //TODO: Make sure this is valid
+    int stepsPerRevolution = 1600;
     int useSteps = 0;
-    int delay = 200; //TODO: Figure out how to mape this to speed
+    int minDelay = 1600;   // starting speed (slow) in microseconds
+    int maxDelay = 800;   // top speed (fast) in microseconds  
+    int accelSteps = 200; // steps to ramp up/down over
+    int delay = 800;      // kept for homing and legacy use
 };
 
 struct Submapping { //Mapped to step and dir
@@ -85,6 +93,18 @@ struct Command
     } args;
 };
 
+struct Position {
+    long x = 0;
+    long y = 0;
+    long z = 0;
+};
+
+struct Position gPos;
+
+#define HOME_BACKOFF 250  // steps to back off after switch triggers
+#define HOME_SPEED   800  // microseconds delay during homing (slower = more torque)
+
+
 StaticJsonDocument<256> doc;
 char buffer[256];
 
@@ -100,9 +120,9 @@ bool parseCommand(const char *json, struct Command *command)
     if (strcmp(cmd, "move") == 0)
     {
         command->tag = CMD_MOVE;
-        command->args.posCmd.x = doc["x"] | 0; // Default args
-        command->args.posCmd.y = doc["y"] | 0;
-        command->args.posCmd.z = doc["z"] | 0;
+        command->args.posCmd.x = doc["x"] | 0.0f;
+        command->args.posCmd.y = doc["y"] | 0.0f;
+        command->args.posCmd.z = doc["z"] | 0.0f;
     }
     else if (strcmp(cmd, "home") == 0)
     {
@@ -161,54 +181,170 @@ void stepAxis(int stepPin, int dirPin, int steps) {
     }
 }
 
-void handleMove(const struct PosCmdArgs *args) {
-    int revolutionFactor = (gState.useSteps ? 1 : gState.stepsPerRevolution);
-    int xSteps = args->x * revolutionFactor;
-    int ySteps = args->y * revolutionFactor;
-    int zSteps = args->z * revolutionFactor;
+float sCurveDelay(int i, int accel, int minDelay, int maxDelay) {
+    // Sinusoidal ease — maps linear progress to smooth curve
+    float t = (float)i / accel;                          // 0.0 to 1.0
+    float smoothT = 0.5f * (1.0f - cos(t * PI));        // 0.0 to 1.0 smoothly
+    return minDelay - ((minDelay - maxDelay) * smoothT); // interpolate delays
+}
 
-    digitalWrite(gMapping.x.dir, xSteps > 0 ? HIGH : LOW);
-    digitalWrite(gMapping.y.dir, ySteps > 0 ? HIGH : LOW);
-    digitalWrite(gMapping.z.dir, zSteps > 0 ? HIGH : LOW);
+void stepWithAccel(int stepPin, int dirPin, int steps) {
+    if (steps == 0) return;
+
+    digitalWrite(dirPin, steps > 0 ? HIGH : LOW);
     delayMicroseconds(50);
 
+    int absSteps = abs(steps);
+    int accel = min(gState.accelSteps, absSteps / 2); // don't accel more than half the move
 
-    // Take the maximum of the steps, and then check whether steps are left, decrement the steps 
+    for (int i = 0; i < absSteps; i++) {
+        int currentDelay;
+
+        
+        if (i < accel) {
+            currentDelay = (int)sCurveDelay(i, accel, gState.minDelay, gState.maxDelay);
+        } else if (i >= absSteps - accel) {
+            int stepsFromEnd = absSteps - i;
+            currentDelay = (int)sCurveDelay(stepsFromEnd, accel, gState.minDelay, gState.maxDelay);
+        } else {
+            currentDelay = gState.maxDelay;
+        }
+
+        digitalWrite(stepPin, HIGH);
+        delayMicroseconds(currentDelay);
+        digitalWrite(stepPin, LOW);
+        delayMicroseconds(currentDelay);
+    }
+}
+
+void handleMove(const struct PosCmdArgs *args) {
+    float revolutionFactor = (gState.useSteps ? 1.0f : (float)gState.stepsPerRevolution);
+    long xSteps = lround(args->x * revolutionFactor);
+    long ySteps = lround(args->y * revolutionFactor);
+    long zSteps = lround(args->z * revolutionFactor);
+
     int xAbsSteps = abs(xSteps);
     int yAbsSteps = abs(ySteps);
     int zAbsSteps = abs(zSteps);
+    int maxSteps = max(xAbsSteps, max(yAbsSteps, zAbsSteps));
+    int accel = min(gState.accelSteps, maxSteps / 2);
 
-    int maxSteps = max(xAbsSteps, yAbsSteps);
-    maxSteps = max(maxSteps, zAbsSteps);
+    digitalWrite(gMapping.x.dir, xSteps > 0 ? LOW : HIGH);
+    digitalWrite(gMapping.y.dir, ySteps > 0 ? LOW : HIGH);
+    digitalWrite(gMapping.z.dir, zSteps > 0 ? LOW : HIGH);
+    delayMicroseconds(50);
 
-    for (int i = 0; i < maxSteps; ++i) {
-        if (xAbsSteps > 0) digitalWrite(gMapping.x.step, HIGH);
-        if (yAbsSteps > 0) digitalWrite(gMapping.y.step, HIGH);
-        if (zAbsSteps > 0) digitalWrite(gMapping.z.step, HIGH);
+    int xRem = xAbsSteps;
+    int yRem = yAbsSteps;
+    int zRem = zAbsSteps;
 
-        delayMicroseconds(gState.delay);
+    for (int i = 0; i < maxSteps; i++) {
+        if (digitalRead(X_LIMIT_NEG) == LOW || digitalRead(X_LIMIT_POS) == LOW) xRem = 0;
+        if (digitalRead(Y_LIMIT_NEG) == LOW || digitalRead(Y_LIMIT_POS) == LOW) yRem = 0;
 
-        if (xAbsSteps > 0) { digitalWrite(gMapping.x.step, LOW); xAbsSteps--; }
-        if (yAbsSteps > 0) { digitalWrite(gMapping.y.step, LOW); yAbsSteps--; }
-        if (zAbsSteps > 0) { digitalWrite(gMapping.z.step, LOW); zAbsSteps--; }
+        int currentDelay;
+        if (i < accel) {
+            currentDelay = (int)sCurveDelay(i, accel, gState.minDelay, gState.maxDelay);
+        } else if (i >= maxSteps - accel) {
+            int stepsFromEnd = maxSteps - i;
+            currentDelay = (int)sCurveDelay(stepsFromEnd, accel, gState.minDelay, gState.maxDelay);
+        } else {
+            currentDelay = gState.maxDelay;
+        }
 
-        delayMicroseconds(gState.delay); }
+        if (xRem > 0) { digitalWrite(gMapping.x.step, HIGH); }
+        if (yRem > 0) { digitalWrite(gMapping.y.step, HIGH); }
+        if (zRem > 0) { digitalWrite(gMapping.z.step, HIGH); }
 
+        delayMicroseconds(currentDelay);
 
-    
+        if (xRem > 0) { digitalWrite(gMapping.x.step, LOW); xRem--; }
+        if (yRem > 0) { digitalWrite(gMapping.y.step, LOW); yRem--; }
+        if (zRem > 0) { digitalWrite(gMapping.z.step, LOW); zRem--; }
+
+        delayMicroseconds(currentDelay);
+    }
+
+    gPos.x += xSteps;
+    gPos.y += ySteps;
+    gPos.z += zSteps;
+
     StaticJsonDocument<256> json;
     json["name"] = "Moving";
-    json["x"] = args->x;
-    json["y"] = args->y;
-    json["z"] = args->z;
-
+    json["x"] = gPos.x;
+    json["y"] = gPos.y;
+    json["z"] = gPos.z;
     serializeJson(json, Serial);
-};
+}
 
-void handleHome(const struct HomeArgs *args) {};
+
+
 void handleStart() {};
 void handleStop() {};
-void handleStatus() {Serial.print("\{ok?\}");}; // TODO Implement the status
+void homeAxis(int stepPin, int dirPin, int limitPin, long &posTracker) {
+    digitalWrite(dirPin, HIGH);
+    delayMicroseconds(50);
+
+    while (digitalRead(limitPin) == HIGH) {
+        digitalWrite(stepPin, HIGH);
+        delayMicroseconds(gState.delay);  // was HOME_SPEED
+        digitalWrite(stepPin, LOW);
+        delayMicroseconds(gState.delay);  // was HOME_SPEED
+    }
+
+    digitalWrite(dirPin, LOW);
+    delayMicroseconds(50);
+    for (int i = 0; i < HOME_BACKOFF; i++) {
+        digitalWrite(stepPin, HIGH);
+        delayMicroseconds(gState.delay);  // was HOME_SPEED
+        digitalWrite(stepPin, LOW);
+        delayMicroseconds(gState.delay);  // was HOME_SPEED
+    }
+
+    posTracker = 0;
+}
+
+void handleHome(const struct HomeArgs *args) {
+    StaticJsonDocument<128> response;
+
+    switch (args->axis) {
+        case AXIS_X:
+            homeAxis(gMapping.x.step, gMapping.x.dir, X_LIMIT_NEG, gPos.x);
+            response["homed"] = "x";
+            break;
+        case AXIS_Y:
+            homeAxis(gMapping.y.step, gMapping.y.dir, Y_LIMIT_NEG, gPos.y);
+            response["homed"] = "y";
+            break;
+        case AXIS_ALL:
+            // Y first, then X (safer for pick and place)
+            homeAxis(gMapping.y.step, gMapping.y.dir, Y_LIMIT_NEG, gPos.y);
+            homeAxis(gMapping.x.step, gMapping.x.dir, X_LIMIT_NEG, gPos.x);
+            response["homed"] = "all";
+            break;
+        default:
+            response["err"] = "unknown_axis";
+            break;
+    }
+
+    response["x"] = gPos.x;
+    response["y"] = gPos.y;
+    response["z"] = gPos.z;
+    serializeJson(response, Serial);
+}
+void handleStatus() {
+    StaticJsonDocument<128> response;
+    response["x"] = gPos.x;
+    response["y"] = gPos.y;
+    response["z"] = gPos.z;
+    response["delay"] = gState.delay;
+    response["stepsPerRevolution"] = gState.stepsPerRevolution;
+    response["useSteps"] = gState.useSteps;
+    response["minDelay"] = gState.minDelay;
+    response["maxDelay"] = gState.maxDelay;
+    response["accelSteps"] = gState.accelSteps;
+    serializeJson(response, Serial);
+}
 void handleChange(const struct ChangeArgs *args) {
     // Should change and send back the value 
     StaticJsonDocument<512> response;
@@ -219,18 +355,21 @@ void handleChange(const struct ChangeArgs *args) {
 
     //TODO: LMAO change is not working right now
 
-    if (strcmp(args->setting, "stepsPerRevolution") == 0) {
-        gState.stepsPerRevolution = atoi(args->value);
-    } else if (strcmp(args->setting, "useSteps") == 0) {
-        gState.useSteps = atoi(args->value);
-    } else if (strcmp(args->setting, "delay") == 0) {
-        gState.delay = atoi(args->value);
+    if (strcmp(args->setting, "minDelay") == 0) {
+        gState.minDelay = atoi(args->value);
+    } else if (strcmp(args->setting, "maxDelay") == 0) {
+        gState.maxDelay = atoi(args->value);
+    } else if (strcmp(args->setting, "accelSteps") == 0) {
+        gState.accelSteps = atoi(args->value);
     }
 
 
     response["stepsPerRevolution"] = gState.stepsPerRevolution;
     response["useSteps"] = gState.useSteps;
     response["delay"] = gState.delay;
+    response["minDelay"] = gState.minDelay;       // add
+    response["maxDelay"] = gState.maxDelay;       // add
+    response["accelSteps"] = gState.accelSteps;   // add
     serializeJson(response, Serial);
     // When called empty, should send everything back
 }; 
@@ -309,7 +448,14 @@ void setup()
     pinMode(gMapping.y.step, OUTPUT);
     pinMode(gMapping.z.dir, OUTPUT);
     pinMode(gMapping.z.step, OUTPUT);
+    pinMode(X_LIMIT_POS, INPUT_PULLUP); 
+    pinMode(X_LIMIT_NEG, INPUT_PULLUP);   // limit switch
+    pinMode(Y_LIMIT_NEG, INPUT_PULLUP);   // limit switch
+    pinMode(Y_LIMIT_POS, INPUT_PULLUP);   // limit switch
+
+
 }
+
 
 void loop()
 {
